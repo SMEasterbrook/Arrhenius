@@ -167,9 +167,7 @@ class ModelImageRenderer:
         self._continent_linewidth = 0.5
         self._lat_long_linewidth = 0.1
 
-    def save_image(self: 'ModelImageRenderer',
-                   out_path: str,
-                   min_max_grades: Tuple[float, float] = (-8, 8)) -> None:
+    def save_image(self: 'ModelImageRenderer',out_path: str, min_max_grades: Tuple[float, float] = (-60, 40)) -> None:
         """
         Produces a .PNG formatted image file containing the gridded data
         overlaid on a map projection.
@@ -194,70 +192,58 @@ class ModelImageRenderer:
             A tuple containing the boundary values for the colorbar shown in
             the image file
         """
-        if min_max_grades is not None and len(min_max_grades) != 2:
+        if min_max_grades is None:
+            min_max_grades = (-60, 40)
+        elif len(min_max_grades) != 2:
             raise ValueError("Color grade boundaries must be given in a tuple"
                              "of length 2 (is length {})"
                              .format(len(min_max_grades)))
-        # Create an empty world map in equirectangular projection.
-        map = Basemap(llcrnrlat=-90, llcrnrlon=-180,
-                      urcrnrlat=90, urcrnrlon=180)
-        map.drawcoastlines(linewidth=self._continent_linewidth)
 
-        # Construct a grid from the horizontal and vertical sizes of the cells.
+        # 1. Initialize the figure BEFORE drawing anything
+        fig = plt.figure(figsize=(8, 6), dpi=100)
+
+        # Create an empty world map in equirectangular projection
+        m = Basemap(llcrnrlat=-90, llcrnrlon=-180, urcrnrlat=90, urcrnrlon=180)
+
+        # Construct grid boundaries
         grid_by_width = self._grid.dims_by_width()
+        lats = np.arange(-90.0, 90.0 + grid_by_width[0] / 2, grid_by_width[0])
+        lons = np.arange(-180.0, 180.0 + grid_by_width[1] / 2, grid_by_width[1])
 
-        lat_val = -90.0
-        lats = []
-        while lat_val <= 90:
-            lats.append(lat_val)
-            lat_val += grid_by_width[0]
+        m.drawparallels(lats, linewidth=self._lat_long_linewidth)
+        m.drawmeridians(lons, linewidth=self._lat_long_linewidth)
 
-        lon_val = -180.0
-        lons = []
-        while lon_val <= 180:
-            lons.append(lon_val)
-            lon_val += grid_by_width[1]
+        # Convert 1D edges to 2D meshgrid for Basemap & pcolormesh
+        lon_grid, lat_grid = np.meshgrid(lons, lats)
+        x, y = m(lon_grid, lat_grid)
 
-        map.drawparallels(lats, linewidth=self._lat_long_linewidth)
-        map.drawmeridians(lons, linewidth=self._lat_long_linewidth)
-        x, y = map(lons, lats)
-        x, y = np.asarray(x), np.asarray(y)
+        # Overlap the gridded data on top of the map
+        masked_data = np.ma.masked_invalid(self._data)
+        img_bin = m.pcolormesh(
+            x, y, masked_data, cmap='turbo', vmin=min_max_grades[0], vmax=min_max_grades[1]
+        )
 
-        # Overlap the gridded data on top of the map, and display a colour
-        # legend with the appropriate boundaries.
-        img_bin = map.pcolormesh(x, y, self._data, cmap=plt.cm.get_cmap("jet"))
+        # Create a colorbar matching the exact height of the map
+        cbar = m.colorbar(img_bin, location='right', size='3%', pad='2%')
 
-        map.colorbar(img_bin)
-        plt.clim(min_max_grades[0], min_max_grades[1])
+        # Apply the custom gray styling (RGB 147, 149, 152 -> #939598)
+        custom_gray = (147 / 255, 149 / 255, 152 / 255)
+        cbar.ax.tick_params(colors=custom_gray)
+        cbar.outline.set_edgecolor(custom_gray)
 
-        fig = plt.gcf()
-        fig.canvas.draw()
+        plt.title('Test')
+        m.drawcoastlines(linewidth=self._continent_linewidth)
 
-        pixels = fig.canvas.tostring_argb()
-        img = np.frombuffer(pixels, dtype=np.uint8).copy()
-        img = img.reshape(fig.canvas.get_width_height()[::-1] + (4,))[:, :, 1:]
-        img = img[118:-113, 80:-30, :]
-
-        alphas = np.ones(img.shape[:2], dtype=np.uint8) * 255
-        alphas[:, -65:-57] = 0
-        alphas[:9, :-43] = 0
-        alphas[-8:, :-43] = 0
-
-        for i in range(img.shape[0]):
-            for j in range(img.shape[1] - 43, img.shape[1]):
-                pixel = tuple(img[i, j, :])
-                # if sum(pixel) == 765:
-                if sum(pixel) < 450 and j >= img.shape[1] - 33:
-                    img[i, j, :] = [147, 149, 152]
-                elif j >= img.shape[1] - 33 or i < 9 or i > img.shape[0] - 9:
-                    alphas[i, j] = 0
-
-        img = np.dstack((img, alphas))
-        plt.imsave(fname=out_path, arr=img)
-        plt.close()
-
-        # plt.savefig(fname=out_path)
-
+        # Save directly with a transparent background and tight bounding box
+        fig.savefig(
+            out_path,
+            dpi=100,
+            bbox_inches='tight',
+            pad_inches=0.05,
+            transparent=False,
+            facecolor='white'
+        )
+        plt.close(fig)
 
 def write_image_type(data: np.ndarray,
                      parent_path: str,
