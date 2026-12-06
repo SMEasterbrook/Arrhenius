@@ -167,7 +167,7 @@ class ModelImageRenderer:
         self._continent_linewidth = 0.5
         self._lat_long_linewidth = 0.1
 
-        def save_image(self: 'ModelImageRenderer',out_path: str, min_max_grades: Tuple[float, float] = (-60, 40)) -> None:
+    def save_image(self: 'ModelImageRenderer',out_path: str, min_max_grades: Tuple[float, float] = (-60, 40)) -> None:
         """
         Produces a .PNG formatted image file containing the gridded data
         overlaid on a map projection.
