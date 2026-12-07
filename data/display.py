@@ -225,6 +225,12 @@ class ModelImageRenderer:
 
         # Create a colorbar matching the exact height of the map
         cbar = m.colorbar(img_bin, location='right', size='3%', pad='2%')
+        cbar.set_label(
+            r'$\Delta$ Temperature (°C)',
+            fontsize=12,  # Text size
+            labelpad=15,  # Space between the colorbar and the label
+            rotation=270  # Flip text orientation (often used for right-side colorbars)
+        )
 
         # Apply the custom gray styling (RGB 147, 149, 152 -> #939598)
         custom_gray = (147 / 255, 149 / 255, 152 / 255)

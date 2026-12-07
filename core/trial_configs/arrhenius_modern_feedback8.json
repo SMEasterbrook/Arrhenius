@@ -22,5 +22,5 @@
     "albedo_src": "flat",
     "absorbance_src": "modern",
     "pressure_src": "ncar",
-    "scale": [-0.2, 0.2]
+    "scale": [0, 0.5]
 }
